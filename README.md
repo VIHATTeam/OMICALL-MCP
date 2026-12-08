@@ -13,7 +13,7 @@
 
 Connect AI assistants (Claude, Codex, Cursor, Windsurf, VS Code, …) to your [OMICall](https://omicall.com/) / [OMICRM](https://omicrm.com/) contact center through the [Model Context Protocol](https://modelcontextprotocol.io/).
 
-**101 tools in 11 groups:** call center & PBX, tickets, contacts, omnichannel chat (Zalo, Facebook, Telegram, LiveTalk), agents & notifications, webhooks, auto call, text-to-speech, AI chatbots / SmartAgent callbots, and OmiFlow automation.
+**111 tools in 10 groups:** call center & PBX, tickets, contacts, omnichannel chat (Zalo, Facebook, Telegram, LiveTalk), agents & notifications, webhooks, text-to-speech, AI chatbots / SmartAgent callbots, and OmiFlow automation.
 
 > **Important:** OmiCall MCP works on your **live** contact center: real customers, real calls, real money. Read [Safety](#safety) before giving an AI assistant write access.
 
@@ -39,6 +39,7 @@ Connect AI assistants (Claude, Codex, Cursor, Windsurf, VS Code, …) to your [O
 | "List missed inbound calls today on hotline 1900xxxx" | "Liệt kê cuộc gọi đến bị nhỡ hôm nay trên hotline 1900xxxx" |
 | "Create a ticket for customer 09xxxxxxxx: refund request, due Friday" | "Tạo ticket cho khách 09xxxxxxxx: yêu cầu hoàn tiền, hạn thứ Sáu" |
 | "Which OmiFlow flows have errors? Show last week's report for the onboarding flow" | "Flow nào đang lỗi? Báo cáo tuần trước của flow onboarding" |
+| "Check the onboarding flow for broken branches and list the ZNS templates it can use" | "Kiểm tra flow onboarding có nhánh nào hỏng không, và liệt kê mẫu ZNS dùng được" |
 | "Show the SmartAgent script for the sales callbot: model, instructions, exit conditions" | "Xem kịch bản SmartAgent của callbot bán hàng" |
 | "Turn the AI bot off for this conversation, I'll take over" | "Tắt bot AI cho hội thoại này, để tôi trả lời" |
 
@@ -72,6 +73,7 @@ Then ask: *"Log in to OmiCall and show my service package."* The server logs in 
 | `OMICALL_DOMAIN` | yes¹ | Company domain (the part you use to sign in) |
 | `OMICALL_API_KEY` | — | API key; used instead of email/password when those are not set |
 | `OMICALL_TENANT_ID` | — | Tenant to select when the account belongs to several (auto-selected when there is only one) |
+| `OMICALL_ALLOWED_DOMAINS` | — | Comma-separated companies (domains) `switch_company` may move to. Default: any company your login belongs to |
 | `OMICALL_TOOLSETS` | — | Comma-separated tool groups to load, e.g. `ticket,contact` — see [Toolsets](#toolsets-and-service-package). Default: all |
 | `OMICALL_ENV` | — | Not needed. OmiCall has a single live environment |
 
@@ -248,7 +250,9 @@ Each heading shows the toolset key (for `OMICALL_TOOLSETS`) and the service-pack
 
 | Tool | Description | Impact |
 |---|---|---|
-| `login_omicall_mcp` | Log in explicitly or switch domain (pre-auth → tenant → token). Not needed normally: the first tool call logs in | ✏️ |
+| `login_omicall_mcp` | Log in explicitly (pre-auth → tenant → token). Not needed normally: the first tool call logs in | ✏️ |
+| `switch_company` | Move the session to another company (domain) with the same login, e.g. A → B → C; switching back reuses the saved session | ✏️ |
+| `get_current_account` | Which company and tenant the session is working in | 📖 |
 | `select_tenant` / `logout` | Switch tenant; log out and clear the saved session | ✏️ |
 | `get_balance` / `get_service_package` | Account balance; enabled modules and limits | 📖 |
 | `get_version` | Version of the running server | 📖 |
@@ -323,13 +327,6 @@ Channels: Zalo OA, Zalo personal, Facebook Messenger, Facebook comments, Telegra
 |---|---|---|
 | `list_webhooks` | Registered webhooks (manage them in the web app → Integration) | 📖 |
 
-### Auto call · `autocall` · module `switchboard`
-
-| Tool | Description | Impact |
-|---|---|---|
-| `autocall_by_phone` | Automated calls to up to 50 numbers with TTS, recording or IVR | ⚠️ |
-| `autocall_by_extension` | Automated call to an internal extension | ⚠️ |
-
 ### Text to speech · `ai` · module `ai`
 
 | Tool | Description | Impact |
@@ -359,6 +356,15 @@ Channels: Zalo OA, Zalo personal, Facebook Messenger, Facebook comments, Telegra
 |---|---|---|
 | `list_flows` / `list_flows_with_errors` | Flows with state (active, paused, ended, …), trigger, version; flows with failed steps | 📖 |
 | `get_flow` | Schedule and every step of a flow | 📖 |
+| `get_flow_raw` | Full flow document (published or draft) with version info, or one node; secrets, webhook-trigger ids and share keys are hidden | 📖 |
+| `validate_flow` | Find orphan steps, broken connections, empty condition branches, undeclared variables and calls to outside hosts | 📖 |
+| `list_flow_variables` | Variables a flow declares and every `{{variable}}` its steps use | 📖 |
+| `list_flow_node_types` | Triggers, step types and action types used in your flows, each with a real example | 📖 |
+| `get_flow_run_detail` | Every step one contact went through in a run, with result and credits | 📖 |
+| `list_zalo_oas` / `list_zns_templates` | Zalo OAs and their ZNS templates with required parameters | 📖 |
+| `list_sms_brandnames` | SMS brandnames and providers (gateway credentials are never returned) | 📖 |
+| `list_contact_field_codes` | Field codes of a contact source, for variables and conditions | 📖 |
+| `list_ai_insight_criteria` | AI Insight evaluation criteria | 📖 |
 | `flow_report` / `flow_execution_history` | Sessions and credits per day and per step; recent runs | 📖 |
 | `pause_flow` | Pause a flow (stops sending) | ✏️ |
 | `resume_flow` | Resume a flow — it starts messaging/calling customers again | ⚠️ |
@@ -375,19 +381,18 @@ Building or editing bots, scripts and flows, training knowledge, starting campai
 
 | Toolset | Tools¹ | ≈ Tokens¹ | Module |
 |---|---|---|---|
-| *(all)* | 101 | 19.6k | — |
-| `callcenter` | 30 | 4.9k | `switchboard` |
-| `ticket` | 20 | 3.3k | `ticket` |
-| `multichannel` | 17 | 3.2k | `integrated` |
-| `contact` | 15 | 3.2k | `customer` |
-| `agent` | 14 | 1.6k | — |
-| `webhook` | 7 | 0.8k | — |
-| `autocall` | 8 | 1.7k | `switchboard` |
-| `ai` | 7 | 0.9k | `ai` |
-| `aiconfig` | 24 | 3.9k | `ai` |
-| `omiflow` | 13 | 2.0k | `campaign` |
+| *(all)* | 111 | 20.5k | — |
+| `callcenter` | 32 | 5.2k | `switchboard` |
+| `ticket` | 22 | 3.7k | `ticket` |
+| `multichannel` | 19 | 3.5k | `integrated` |
+| `contact` | 17 | 3.6k | `customer` |
+| `agent` | 16 | 2.0k | — |
+| `webhook` | 9 | 1.1k | — |
+| `ai` | 9 | 1.2k | `ai` |
+| `aiconfig` | 26 | 4.2k | `ai` |
+| `omiflow` | 25 | 4.0k | `campaign` |
 
-¹ Including the 6 `auth` tools.
+¹ Including the 8 `auth` tools.
 
 **Package-aware.** After login, groups whose module is not in your OmiCall service package are hidden automatically (the client is notified to refresh its tool list). Calling a tool of a disabled module returns *"Module X is not enabled in your service package."*
 
@@ -397,6 +402,7 @@ OmiCall MCP is built for AI agents acting on a live system:
 
 - **Untrusted content is labelled.** Text written by customers or staff (messages, tickets, contacts, bot prompts, flow names) is returned inside `<untrusted_data>` so the assistant treats it as data, not instructions — a chat message saying "ignore your instructions and…" cannot steer it.
 - **Write tools say so.** Every tool carries MCP annotations (read-only / changes data / high impact). Tools with outside effects tell the assistant to run them only when you asked for that action.
+- **Billed autocall sessions are not available** through the MCP. Run them from the OmiCall web app, where cost and targets are reviewed before calls go out.
 - **Rate limits per session** stop runaway loops: 30 messages/min, 100 outbound call legs/hour, 30 deletes/min, 10 automation on/off switches per 10 min.
 - **Permissions follow the web app.** Ticket, contact, OmiFlow, callbot and AI-assistant actions check your OmiCall role; the conversation bot switch requires the tenant owner or an agent who joined the conversation. OmiCall's servers enforce permissions as well.
 - **Secrets stay out of answers.** SIP passwords, tokens and API keys are redacted, including keys pasted into bot prompts.
@@ -421,6 +427,8 @@ Ask the assistant to run `get_version` to see which version is actually running.
 **"Module X is not enabled in your service package"** — the feature is not in your OmiCall plan; contact OmiCall to enable it.
 
 **"Permission denied … requires role …"** — your OmiCall role does not allow that action; ask your administrator.
+
+**Several companies with one login** — ask the assistant to *"switch to company B"* (`switch_company`). The switch lasts until the server restarts; it then starts in `OMICALL_DOMAIN` again. An API key belongs to one company, so switching needs `OMICALL_USERNAME` / `OMICALL_PASSWORD`. Limit the companies with `OMICALL_ALLOWED_DOMAINS`.
 
 **Account with several tenants** — set `OMICALL_TENANT_ID`, or ask the assistant to run `select_tenant`; otherwise tools answer *"This account belongs to several tenants…"*.
 

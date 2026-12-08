@@ -4,6 +4,32 @@ All notable changes to OmiCall MCP Server are documented here.
 
 Format follows [Keep a Changelog](https://keepachangelog.com/). Versioning follows [Semantic Versioning](https://semver.org/).
 
+## [1.6.0] - 2026-12-08
+
+### Removed
+- Auto call tools (`autocall_by_phone`, `autocall_by_extension`) and the `autocall` toolset. Automated calls are billed per call, so they now run only from the OmiCall web app, where cost and targets are reviewed first. Single agent calls (`click_to_call`) are unchanged.
+- Earlier versions are not recommended: upgrade with `npx -y omicall-mcp@latest`.
+
+### Added
+- OmiFlow inspection tools (read-only):
+  - `get_flow_raw` returns a flow document, published or draft, with its version info. It can also return a single step. Secrets, webhook-trigger ids and share keys are hidden.
+  - `validate_flow` finds orphan steps, broken connections, empty condition branches, undeclared variables and steps that call hosts outside OmiCall.
+  - `list_flow_variables` lists the variables a flow declares and every `{{variable}}` its steps use.
+  - `list_flow_node_types` lists the triggers, step types and action types used in your flows, each with a real example.
+  - `get_flow_run_detail` shows every step one contact went through in a run.
+- Lookups for flow design (read-only): `list_zalo_oas`, `list_zns_templates`, `list_sms_brandnames`, `list_contact_field_codes`, `list_ai_insight_criteria`.
+- `flow_execution_history` rows now include the run's campaign id, which `get_flow_run_detail` needs.
+- `switch_company` moves the session to another company (domain) with the same login, e.g. A → B → C. Each company keeps its own saved session, so switching back is instant; a failed switch keeps you in the current company. `get_current_account` shows which company you are in.
+- `OMICALL_ALLOWED_DOMAINS` optionally limits which companies can be switched to. Company switches are rate-limited.
+
+### Fixed
+- Logging in to another domain with `login_omicall_mcp` no longer fails with "Tenant not found" when the previous company's tenant was still selected.
+- After switching company, an API key configured for the original company is no longer used.
+
+### Security
+- Delete tools now carry the same "only on the user's explicit request" guidance as messaging and call tools.
+- Hardened checks that keep side-effect tools flagged and that keep flow editing, publishing and test-triggering out of the MCP.
+
 ## [1.4.1] - 2026-11-18
 
 ### Fixed
